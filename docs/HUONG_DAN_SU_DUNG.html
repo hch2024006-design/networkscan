@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hướng dẫn sử dụng Hachihi Network Scanner</title>
+<style>
+:root{
+  --bg:#f5f8fe; --surface:#ffffff; --surface2:#eef3fc; --text:#0f172a; --muted:#52627a; --line:#dbe4f3;
+  --blue:#2563eb; --blue-d:#1d4ed8; --blue-soft:#e3edff; --ok:#15803d; --warn:#b45309; --bad:#b91c1c;
+  --mark:#fde68a; --shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0b1220; --surface:#111a2e; --surface2:#16213a; --text:#e6edf8; --muted:#9db0cc; --line:#24324f;
+    --blue:#5b9bff; --blue-d:#3b82f6; --blue-soft:#172a52; --ok:#4ade80; --warn:#fbbf24; --bad:#f87171;
+    --mark:#7c5e10; --shadow:none;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0b1220; --surface:#111a2e; --surface2:#16213a; --text:#e6edf8; --muted:#9db0cc; --line:#24324f;
+  --blue:#5b9bff; --blue-d:#3b82f6; --blue-soft:#172a52; --ok:#4ade80; --warn:#fbbf24; --bad:#f87171;
+  --mark:#7c5e10; --shadow:none;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 "Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif}
+a{color:var(--blue)}
+kbd{font:600 .82em ui-monospace,Consolas,monospace;background:var(--surface2);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;white-space:nowrap}
+code{font:.88em ui-monospace,Consolas,monospace;background:var(--surface2);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
+
+/* ===== thanh trên ===== */
+.top{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1240px;margin:0 auto;padding:10px 16px;display:flex;gap:12px;align-items:center}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;white-space:nowrap}
+.logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#2563eb,#38bdf8);display:grid;place-items:center;color:#fff;font-size:17px}
+.search{flex:1;position:relative;min-width:0}
+.search input{width:100%;height:42px;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:12px;padding:0 84px 0 42px;font:inherit;outline:none}
+.search input:focus{border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 25%,transparent)}
+.search input::-webkit-search-cancel-button,.search input::-webkit-search-decoration{-webkit-appearance:none;display:none}
+.search svg{position:absolute;left:13px;top:11px;width:20px;height:20px;color:var(--muted)}
+.search .hint{position:absolute;right:10px;top:9px;font-size:.78rem;color:var(--muted);display:flex;gap:6px;align-items:center}
+.search .clear{border:0;background:transparent;color:var(--muted);font-size:20px;cursor:pointer;display:none;line-height:1}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);color:var(--text);padding:9px 14px;border-radius:11px;font:600 .92rem/1 inherit;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--blue)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:hover{background:var(--blue-d)}
+.icon-btn{width:42px;height:42px;padding:0;justify-content:center}
+
+/* ===== bố cục ===== */
+.wrap{max-width:1240px;margin:0 auto;padding:22px 16px 80px;display:grid;grid-template-columns:270px minmax(0,1fr);gap:28px}
+aside{position:sticky;top:78px;align-self:start;max-height:calc(100vh - 96px);overflow:auto;padding-right:4px}
+.toc h3{font-size:.74rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:16px 10px 6px}
+.toc a{display:flex;justify-content:space-between;align-items:center;gap:8px;text-decoration:none;color:var(--text);padding:7px 10px;border-radius:9px;font-size:.93rem}
+.toc a:hover{background:var(--surface2)}
+.toc a.active{background:var(--blue-soft);color:var(--blue);font-weight:600}
+.toc .n{font-size:.75rem;color:var(--muted);background:var(--surface2);border-radius:20px;padding:0 8px}
+.toc a.dim{opacity:.4}
+@media(max-width:900px){
+  .wrap{grid-template-columns:1fr}
+  aside{position:static;max-height:none}
+  .toc{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding-bottom:6px}
+  .toc a{white-space:nowrap;flex:none}
+  #fb-top{display:none}
+  .top-in{gap:8px}
+  .search .hint kbd{display:none}
+  .hero{padding:22px 18px}
+  .hero h1{font-size:1.4rem}
+  .toc h3{display:none}
+  .toc a{background:var(--surface);border:1px solid var(--line)}
+  .brand span.t{display:none}
+}
+
+/* ===== hero ===== */
+.hero{background:linear-gradient(135deg,#1e3a8a,#2563eb 55%,#0ea5e9);color:#fff;border-radius:20px;padding:28px 28px 24px;margin-bottom:22px;box-shadow:var(--shadow)}
+.hero h1{margin:0 0 6px;font-size:1.75rem;line-height:1.25}
+.hero p{margin:0;opacity:.92;max-width:62ch}
+.hero .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.hero .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}
+.hero .btn:hover{background:rgba(255,255,255,.24)}
+.hero .btn.primary{background:#fff;color:#1d4ed8;border-color:#fff}
+.stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:16px;font-size:.9rem;opacity:.95}
+
+/* ===== nhóm / chủ đề ===== */
+.group{margin:34px 0 8px}
+.group>h2{display:flex;align-items:center;gap:10px;font-size:1.28rem;margin:0 0 4px}
+.group>h2 .ico{width:34px;height:34px;border-radius:10px;background:var(--blue-soft);display:grid;place-items:center;font-size:18px}
+.group>p.lead{margin:0 0 12px;color:var(--muted)}
+details.topic{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin:10px 0;box-shadow:var(--shadow)}
+details.topic>summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;align-items:center;gap:12px;font-weight:650}
+details.topic>summary::-webkit-details-marker{display:none}
+details.topic>summary .chev{margin-left:auto;transition:transform .15s;color:var(--muted)}
+details.topic[open]>summary .chev{transform:rotate(90deg)}
+details.topic>summary .tag{font-size:.72rem;font-weight:600;color:var(--blue);background:var(--blue-soft);border-radius:20px;padding:2px 9px}
+details.topic>summary small{display:block;font-weight:400;color:var(--muted);font-size:.86rem}
+.body{padding:2px 18px 18px;border-top:1px dashed var(--line)}
+.body h4{margin:18px 0 6px;font-size:.98rem}
+.body p{margin:8px 0}
+.body ul,.body ol{margin:6px 0 6px 0;padding-left:22px}
+.body li{margin:4px 0}
+.callout{border-left:4px solid var(--blue);background:var(--blue-soft);border-radius:10px;padding:10px 14px;margin:12px 0;font-size:.95rem}
+.callout.warn{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,var(--surface))}
+.callout.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--surface))}
+.callout.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--surface))}
+.callout b:first-child{margin-right:4px}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:.93rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--surface2);white-space:nowrap}
+.sev{font-weight:700;font-size:.78rem;border-radius:6px;padding:1px 7px}
+.sev.c{color:#fff;background:var(--bad)} .sev.w{color:#fff;background:#d97706} .sev.l{color:var(--text);background:var(--surface2);border:1px solid var(--line)}
+.steps{counter-reset:s;list-style:none;padding-left:0!important}
+.steps>li{counter-increment:s;position:relative;padding-left:38px;margin:10px 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700;font-size:.82rem;display:grid;place-items:center}
+.empty{display:none;text-align:center;padding:50px 10px;color:var(--muted)}
+.empty b{display:block;font-size:1.1rem;color:var(--text);margin-bottom:4px}
+.nav-note{color:var(--muted);font-size:.9rem}
+
+/* ===== tác giả ===== */
+.author{margin-top:40px;display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--shadow)}
+.avatar{width:68px;height:68px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#38bdf8);color:#fff;display:grid;place-items:center;font-size:1.5rem;font-weight:700}
+.author h3{margin:0}
+.author p{margin:2px 0;color:var(--muted)}
+@media(max-width:700px){.author{grid-template-columns:1fr;text-align:center;justify-items:center}}
+footer{margin-top:22px;text-align:center;color:var(--muted);font-size:.86rem}
+
+/* nút phản hồi nổi */
+.fab{position:fixed;right:18px;bottom:18px;z-index:40;box-shadow:0 8px 28px rgba(37,99,235,.45);border-radius:999px;padding:13px 18px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:12px 18px;border-radius:12px;max-width:92vw;display:none;z-index:60;box-shadow:var(--shadow)}
+
+@media print{
+  .top,aside,.fab,.hero .row,.toast{display:none!important}
+  .wrap{display:block;padding:0}
+  details.topic{box-shadow:none;break-inside:avoid}
+  details.topic>*:not(summary){display:block}
+  body{background:#fff;color:#000}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand"><div class="logo">🛡</div><span class="t">Hachihi Network Scanner</span></div>
+    <label class="search" for="q">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" autocomplete="off" placeholder="Tìm tính năng… (vd: camera, slack, wifi, quét, oui)" aria-label="Tìm kiếm trong hướng dẫn">
+      <span class="hint"><button class="clear" id="clr" title="Xoá (Esc)" aria-label="Xoá">×</button><kbd>/</kbd></span>
+    </label>
+    <button class="btn icon-btn" id="theme" title="Đổi giao diện sáng / tối" aria-label="Đổi giao diện sáng / tối">🌓</button>
+    <button class="btn primary" id="fb-top">💬 Phản hồi</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <aside>
+    <nav class="toc" id="toc" aria-label="Mục lục"></nav>
+  </aside>
+
+  <main id="main">
+    <section class="hero">
+      <h1>Hướng dẫn sử dụng Hachihi Network Scanner Pro</h1>
+      <p>Quét thiết bị trong mạng LAN, đánh giá rủi ro, giám sát kết nối, đo WiFi &amp; tốc độ Internet, xuất báo cáo và gửi cảnh báo — tất cả trong một ứng dụng Windows.</p>
+      <div class="stats"><span>🖥 Windows 7 / 8 / 10 / 11 (.NET Framework 4.5+)</span><span>🌐 Tiếng Việt &amp; English</span><span>⌨ <kbd style="color:#0f172a">Ctrl</kbd>+<kbd style="color:#0f172a">K</kbd> lệnh nhanh</span></div>
+      <div class="row">
+        <button class="btn primary" onclick="openGroup('bat-dau')">🚀 Bắt đầu nhanh</button>
+        <button class="btn" id="expand">Mở tất cả</button>
+        <button class="btn" id="collapse">Thu gọn tất cả</button>
+        <button class="btn" onclick="window.print()">🖨 In / Lưu PDF</button>
+      </div>
+    </section>
+
+    <div id="status" class="nav-note" aria-live="polite"></div>
+
+    <!-- =============== 1. BẮT ĐẦU =============== -->
+    <section class="group" id="bat-dau" data-title="Bắt đầu nhanh" data-icon="🚀">
+      <h2><span class="ico">🚀</span>Bắt đầu nhanh</h2>
+      <p class="lead">Cài đặt, làm quen giao diện và các thao tác nhanh.</p>
+
+      <details class="topic" open>
+        <summary><span>Cài đặt &amp; chạy lần đầu<small>Yêu cầu hệ thống, cách chạy, nơi lưu dữ liệu</small></span><span class="tag">Cơ bản</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ol class="steps">
+            <li>Chạy file cài đặt (hoặc mở thẳng <code>HachihiNetworkScanner.exe</code> / <code>NetworkScanner.exe</code>). Máy cần Windows có <b>.NET Framework 4.5</b> trở lên (Windows 10/11 đã có sẵn).</li>
+            <li>Cho phép ứng dụng qua tường lửa Windows nếu được hỏi — để quét mạng LAN ứng dụng cần gửi ping / ARP và kết nối thử tới các cổng.</li>
+            <li>Nên chạy bằng <b>quyền Quản trị (Run as administrator)</b> để đọc đầy đủ thông tin (ví dụ mật khẩu WiFi đã lưu, một số thông tin mạng).</li>
+            <li>Ở lần đầu, mở tab <b>SCAN IP</b>, kiểm tra dải IP rồi bấm <b>🚀 SCAN IP</b>.</li>
+          </ol>
+          <h4>Nơi lưu dữ liệu</h4>
+          <p>Cài đặt, lịch sử quét, nhật ký và danh sách OUI lưu trong thư mục <code>%AppData%\HachihiNetworkScanner</code> của tài khoản Windows đang dùng (gồm <code>settings.ini</code>, <code>logs\</code>, <code>oui_custom.csv</code>…). Xoá thư mục này để đưa ứng dụng về trạng thái ban đầu.</p>
+          <div class="callout warn"><b>Lưu ý:</b>Ứng dụng quét mạng — chỉ quét mạng của bạn hoặc mạng bạn được phép kiểm tra.</div>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Làm quen giao diện<small>Thanh tiêu đề, menu dọc, thanh trạng thái</small></span><span class="tag">Cơ bản</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ul>
+            <li><b>Thanh trên cùng:</b> tên ứng dụng; bên phải là <b>IP máy (LAN)</b> kèm dải mạng, <b>WAN IP</b> (IP Internet) và công tắc ngôn ngữ <b>VI | EN</b>. Bấm vào ô <b>IP máy</b> để dò lại mạng; bấm vào ô <b>WAN IP</b> để mở ngay tab Check Port với chính IP đó.</li>
+            <li><b>Menu dọc bên trái</b>, chia 4 nhóm: <i>Tổng quan</i>; <i>Thiết bị &amp; Tài sản</i>; <i>Bảo mật &amp; Phân tích</i>; <i>Giám sát &amp; Đo đạc</i>. Cuối menu có <b>Xuất báo cáo</b>, <b>Cài đặt</b> và <b>Về HACHIHI</b>. Bấm <kbd>Ctrl</kbd>+<kbd>B</kbd> để thu gọn / mở rộng menu.</li>
+            <li><b>Thanh trạng thái phía dưới:</b> hiển thị tình trạng mạng, quét, cảnh báo; bấm vào từng mục để chuyển nhanh tới tab liên quan.</li>
+            <li><b>Thông báo nổi</b> ở góc màn hình khi có cảnh báo (tắt được trong Cài đặt). Biểu tượng chấm trên menu cho biết tab nào có cảnh báo mới.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Phím tắt &amp; Lệnh nhanh (Command Palette)<small>Làm mọi thứ chỉ bằng bàn phím</small></span><span class="tag">Mẹo</span><span class="chev">›</span></summary>
+        <div class="body">
+          <table>
+            <tr><th>Phím</th><th>Tác dụng</th></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Mở hộp <b>lệnh nhanh</b>: gõ vài chữ để chuyển tab hoặc chạy lệnh.</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd> … <kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Chuyển tới tab thứ 1 … 10 trong menu dọc.</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd></td><td>Thu gọn / mở rộng menu dọc.</td></tr>
+          </table>
+          <h4>Các lệnh có trong hộp lệnh nhanh</h4>
+          <ul>
+            <li>Chuyển tới bất kỳ tab nào (kèm phím tắt nếu có).</li>
+            <li><b>Quét mạng LAN</b> – bắt đầu quét thiết bị ngay.</li>
+            <li><b>Đo tốc độ Internet ngay</b> – chạy Speed Test.</li>
+            <li><b>Đặt kết quả quét làm danh sách thiết bị chuẩn</b> / <b>Xoá danh sách thiết bị chuẩn</b> – phát hiện thiết bị lạ (xem mục “Thiết bị lạ”).</li>
+            <li><b>Xuất báo cáo khảo sát mạng</b> (HTML / PDF), <b>Kiểm tra cập nhật phần mềm</b>, <b>Mở Cài đặt</b>, <b>Thu gọn / mở rộng menu</b>.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Đổi ngôn ngữ Việt / English<small>Tức thì, không cần khởi động lại</small></span><span class="tag">Cơ bản</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ul>
+            <li>Bấm <b>VI</b> hoặc <b>EN</b> ở công tắc góc phải trên cùng — giao diện đổi ngay. Cũng đổi được trong <b>Cài đặt → NGÔN NGỮ / LANGUAGE</b>.</li>
+            <li>Mặc định là <b>Tiếng Việt</b>. Lựa chọn được nhớ cho lần mở sau.</li>
+            <li>Khi chọn English, <b>báo cáo xuất ra</b> (HTML, CSV, tệp gửi Slack, tin Telegram/Webhook) cũng được dịch theo. Tên hãng và tên thiết bị là dữ liệu nên giữ nguyên.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Cập nhật phần mềm<small>Nút kiểm tra bản mới trên GitHub Releases</small></span><span class="tag">Hệ thống</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ol class="steps">
+            <li>Vào <b>Cài đặt → CẬP NHẬT PHẦN MỀM</b> và bấm <b>Kiểm tra cập nhật</b> (hoặc dùng lệnh nhanh <kbd>Ctrl</kbd>+<kbd>K</kbd> → “Kiểm tra cập nhật phần mềm”).</li>
+            <li>Nếu có bản mới, ứng dụng hiện số phiên bản, dung lượng và nội dung thay đổi, rồi hỏi bạn <b>xác nhận</b>.</li>
+            <li>Chọn đồng ý: ứng dụng tải file mới về, <b>kiểm tra SHA256</b> (nếu bản phát hành có kèm), tự đóng, ghi đè bản cũ và mở lại. Bản cũ được giữ thành file <code>.exe.bak</code>.</li>
+          </ol>
+          <ul>
+            <li>Nếu ứng dụng nằm trong <code>Program Files</code>, Windows sẽ hỏi <b>quyền Quản trị</b> khi ghi đè — hãy chọn Yes.</li>
+            <li>Mặc định ứng dụng tự kiểm tra nền khi mở (tối đa 12 giờ/lần) và chỉ <b>báo</b> có bản mới, không bao giờ tự cài. Tắt bằng ô tick trong Cài đặt.</li>
+            <li>Chỉ chấp nhận tải qua HTTPS từ GitHub. Nếu file sai mã SHA256 hoặc sai phiên bản, việc cập nhật bị huỷ và bản đang dùng không bị thay đổi.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <!-- =============== 2. THIẾT BỊ & TÀI SẢN =============== -->
+    <section class="group" id="thiet-bi" data-title="Thiết bị &amp; Tài sản" data-icon="🖥">
+      <h2><span class="ico">🖥</span>Thiết bị &amp; Tài sản</h2>
+      <p class="lead">Tìm ra mọi thiết bị trong mạng, vẽ sơ đồ, quản lý camera và hồ sơ tài sản IT.</p>
+
+      <details class="topic">
+        <summary><span>SCAN IP – quét thiết bị trong LAN<small>Tab trung tâm của ứng dụng</small></span><span class="tag">Thiết bị</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ol class="steps">
+            <li>Mở tab <b>SCAN IP</b>. Ô <b>Dải IP</b> tự điền theo mạng của máy (ví dụ <code>192.168.1.0/24</code>); bạn có thể sửa để quét dải khác.</li>
+            <li>Chọn <b>Chế độ</b>: <b>⚡ Nhanh (Ping + ARP)</b> hoặc <b>🔬 Sâu (Port + OS + AI)</b>.</li>
+            <li>Bấm <b>🚀 SCAN IP</b>. Thanh trạng thái hiện tiến trình và <b>Số thiết bị</b> tìm thấy; bấm lại để dừng khi đang quét.</li>
+            <li>Dùng ô <b>🔍 Lọc</b> để lọc bảng theo IP, tên, MAC, hãng, loại thiết bị…</li>
+          </ol>
+          <h4>Hai chế độ quét</h4>
+          <table>
+            <tr><th>Chế độ</th><th>Làm gì</th><th>Khi nào dùng</th></tr>
+            <tr><td><b>Nhanh</b></td><td>Ping + đọc bảng ARP để biết máy nào đang bật; lấy MAC, hãng sản xuất.</td><td>Muốn xem nhanh ai đang online (vài giây).</td></tr>
+            <tr><td><b>Sâu</b></td><td>Thêm dò cổng dịch vụ, hệ điều hành, và các giao thức khám phá (mDNS, SSDP/UPnP, NetBIOS, SNMP, chứng chỉ SSL…) để suy ra <b>loại thiết bị</b>.</td><td>Kiểm kê, khảo sát, đánh giá bảo mật (mất nhiều thời gian hơn).</td></tr>
+          </table>
+          <h4>Các cột &amp; nhận diện</h4>
+          <ul>
+            <li><b>Hãng sản xuất</b> được tra theo 3 byte đầu của địa chỉ MAC (bảng OUI của IEEE, xem mục <i>Cập nhật danh sách hãng (OUI)</i>).</li>
+            <li><b>Loại thiết bị</b> (router, camera, máy in, điện thoại, PC…) được suy ra từ hãng, cổng mở, tên máy và dịch vụ phát hiện được.</li>
+            <li>Ô <b>“Bao gồm thiết bị chỉ có trong ARP Cache”</b>: thêm cả các thiết bị còn lưu trong bộ nhớ ARP của Windows nhưng có thể đã tắt máy.</li>
+          </ul>
+          <h4>Thao tác trên danh sách</h4>
+          <ul>
+            <li><b>⚡ Bật máy (WOL):</b> gửi gói Wake-on-LAN tới thiết bị đã chọn để đánh thức (máy phải bật WOL trong BIOS/card mạng).</li>
+            <li><b>📊 Xuất Excel</b>, <b>📄 CSV</b>, <b>🌐 HTML</b>: xuất danh sách thiết bị (xem mục <i>Xuất báo cáo</i>).</li>
+          </ul>
+          <div class="callout"><b>Mẹo:</b>Mỗi lần quét xong, kết quả được lưu thành một “snapshot” để so sánh các lần quét sau (tab <i>So sánh các lần quét</i>).</div>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Phát hiện thiết bị lạ<small>Danh sách thiết bị chuẩn (baseline) của mạng</small></span><span class="tag">Bảo mật</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ol class="steps">
+            <li>Quét mạng khi bạn chắc chắn chỉ có thiết bị của mình.</li>
+            <li>Mở lệnh nhanh <kbd>Ctrl</kbd>+<kbd>K</kbd> → <b>“Đặt kết quả quét làm danh sách thiết bị chuẩn”</b>.</li>
+            <li>Từ các lần quét sau, thiết bị <b>không có trong danh sách chuẩn</b> sẽ được đánh dấu và phát cảnh báo (thông báo nổi / Telegram / Webhook / Slack nếu đã bật).</li>
+          </ol>
+          <p>Mỗi mạng có danh sách chuẩn riêng. Dùng <b>“Xoá danh sách thiết bị chuẩn của mạng này”</b> để đặt lại.</p>
+          <div class="callout warn"><b>Lưu ý:</b>Thiết bị dùng MAC ngẫu nhiên (nhiều điện thoại) có thể xuất hiện như “thiết bị lạ” sau khi đổi MAC.</div>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Sơ đồ mạng (Topology)<small>Vẽ sơ đồ tự động, kéo thả, xuất ảnh</small></span><span class="tag">Thiết bị</span><span class="chev">›</span></summary>
+        <div class="body">
+          <p>Sau khi quét, tab <b>🗺️ Sơ đồ</b> vẽ router ở trung tâm và các thiết bị xung quanh, mỗi loại thiết bị có biểu tượng riêng.</p>
+          <ul>
+            <li><b>Kéo thả</b> từng nút để sắp xếp; bấm <b>💾 Lưu vị trí node</b> để lần sau giữ nguyên bố cục.</li>
+            <li><b>🔄 Vẽ lại sơ đồ chuẩn:</b> đưa về bố cục tự động ban đầu.</li>
+            <li><b>⬆ ⬇ Đảo</b> và <b>👈 Router trái:</b> đổi hướng / vị trí router cho dễ nhìn.</li>
+            <li><b>🖼️ Xuất ảnh PNG:</b> lưu sơ đồ thành hình để chèn vào tài liệu.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>IP Camera<small>Tự nhận diện Hikvision, Dahua, ONVIF</small></span><span class="tag">Thiết bị</span><span class="chev">›</span></summary>
+        <div class="body">
+          <p>Tab <b>🎥 IP Camera</b> tự động nhận diện camera trong mạng bằng <b>Hikvision SADP</b> (UDP 9988), <b>Dahua</b> và <b>ONVIF Profile S</b>.</p>
+          <ol class="steps">
+            <li>Bấm <b>🔍 Quét lại camera (SADP / ONVIF)</b>.</li>
+            <li>Danh sách hiện IP, hãng, model và thông tin mà camera công bố.</li>
+          </ol>
+          <div class="callout"><b>Mẹo:</b>Nếu không thấy camera, kiểm tra camera và máy tính cùng dải mạng (cùng VLAN) và tường lửa không chặn UDP.</div>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Tài sản IT<small>Gắn người dùng, phòng ban, tủ rack, mã tài sản</small></span><span class="tag">Thiết bị</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ul>
+            <li><b>Nhấp đúp</b> vào ô bất kỳ để chỉnh sửa <b>Người dùng, Phòng ban, Tủ Rack, Mã tài sản</b>.</li>
+            <li><b>💾 Lưu hồ sơ tài sản:</b> ghi lại để lần quét sau thiết bị nào (theo MAC) cũng tự gắn lại thông tin này.</li>
+            <li><b>📊 Xuất CSV tài sản:</b> xuất toàn bộ hồ sơ để nhập vào file kiểm kê hoặc phần mềm quản lý tài sản.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <!-- =============== 3. BẢO MẬT & PHÂN TÍCH =============== -->
+    <section class="group" id="bao-mat" data-title="Bảo mật &amp; Phân tích" data-icon="🛡">
+      <h2><span class="ico">🛡</span>Bảo mật &amp; Phân tích</h2>
+      <p class="lead">Tìm cổng nguy hiểm, kiểm tra cổng từ Internet và theo dõi thay đổi giữa các lần quét.</p>
+
+      <details class="topic">
+        <summary><span>Đánh giá bảo mật (Security Audit)<small>Rà soát cổng dịch vụ rủi ro cao trong LAN</small></span><span class="tag">Bảo mật</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ol class="steps">
+            <li>Quét LAN ở chế độ <b>Sâu</b> trước (để có dữ liệu cổng mở).</li>
+            <li>Mở tab <b>🛡️ Đánh giá</b> và bấm <b>🔍 Quét lỗ hổng bảo mật</b>.</li>
+            <li>Đọc danh sách rủi ro: mức độ, thiết bị, cổng, mô tả và <b>khuyến nghị</b> khắc phục.</li>
+          </ol>
+          <h4>Các rủi ro được kiểm tra</h4>
+          <table>
+            <tr><th>Mức</th><th>Cổng</th><th>Vấn đề</th></tr>
+            <tr><td><span class="sev c">CRITICAL</span></td><td>23</td><td>Mở Telnet — truyền văn bản không mã hoá.</td></tr>
+            <tr><td><span class="sev w">WARNING</span></td><td>445</td><td>Chia sẻ tệp SMB — nguy cơ ransomware.</td></tr>
+            <tr><td><span class="sev w">WARNING</span></td><td>3389</td><td>Remote Desktop (RDP) mở.</td></tr>
+            <tr><td><span class="sev w">WARNING</span></td><td>21</td><td>FTP không mã hoá.</td></tr>
+            <tr><td><span class="sev w">WARNING</span></td><td>5900</td><td>VNC điều khiển từ xa.</td></tr>
+            <tr><td><span class="sev w">WARNING</span></td><td>3306 / 1433</td><td>Cổng cơ sở dữ liệu (MySQL / SQL Server) mở trong LAN.</td></tr>
+            <tr><td><span class="sev l">LOW</span></td><td>80</td><td>Trang quản trị HTTP chưa có HTTPS.</td></tr>
+          </table>
+          <p>Số rủi ro nghiêm trọng còn được tính vào <b>ĐIỂM BẢO MẬT</b> ở tab Tổng quan và có thể kích hoạt cảnh báo.</p>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Check Port WAN<small>Kiểm tra cổng của một IP / tên miền từ phía Internet</small></span><span class="tag">Bảo mật</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ol class="steps">
+            <li>Mở tab <b>🌐 Check Port</b>. Nhập <b>Mục tiêu</b> (IP hoặc domain/DDNS; muốn kiểm tra IP Internet của chính bạn, bấm vào ô <b>WAN IP</b> ở góc trên cùng).</li>
+            <li>Chọn <b>Dải cổng</b>: <i>Top 100 cổng phổ biến</i>, <i>Toàn bộ cổng Web &amp; Admin</i> hoặc <i>Tự nhập cổng…</i> (ví dụ <code>5000,5001,445,80,443</code>).</li>
+            <li>Bấm <b>🚀 BẮT ĐẦU QUÉT</b>. Khung bên phải hiện thông tin mục tiêu và nhật ký tiến trình; cổng mở được liệt kê kèm dịch vụ.</li>
+            <li><b>📄 Xuất CSV</b> để lưu kết quả.</li>
+          </ol>
+          <div class="callout bad"><b>Quan trọng:</b>Cổng quản trị (RDP, SMB, Telnet, DVR/NVR…) mở ra Internet là rủi ro lớn. Nếu thấy mở ngoài ý muốn, hãy đóng port-forward trên router.</div>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>So sánh các lần quét<small>Thiết bị mới, mất kết nối, đổi IP, đổi thông tin</small></span><span class="tag">Phân tích</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ol class="steps">
+            <li>Mỗi lần quét xong được lưu thành một <b>snapshot</b> trong tab <b>📈 So sánh lần quét</b>.</li>
+            <li>Chọn <b>2 snapshot</b> trong bảng, bấm <b>🔍 So sánh 2 lần quét được chọn</b>.</li>
+            <li>Kết quả chia thành các nhóm:</li>
+          </ol>
+          <table>
+            <tr><th>Nhóm</th><th>Ý nghĩa</th></tr>
+            <tr><td><b>Mới</b></td><td>Có ở lần quét sau, không thấy ở lần quét trước.</td></tr>
+            <tr><td><b>Không còn phát hiện</b></td><td>Có ở lần trước nhưng không thấy ở lần sau (có thể đã tắt máy hoặc rời mạng).</td></tr>
+            <tr><td><b>Có thay đổi</b></td><td>Cùng thiết bị nhưng khác IP, tên, MAC, hãng, hệ điều hành, trạng thái hoặc cổng mở (kèm giá trị cũ → mới).</td></tr>
+            <tr><td><b>Không đổi</b></td><td>Không khác ở các trường được so sánh.</td></tr>
+            <tr><td><b>Chưa kết luận</b></td><td>Thiếu hoặc trùng thông tin định danh nên không thể khẳng định.</td></tr>
+          </table>
+          <p>Thiết bị được ghép theo <b>MAC → tên máy → IP</b> (có đối chiếu thêm) để tránh nhầm khi DHCP đổi IP. Cột cổng chỉ so sánh khi hai lần quét cùng chế độ (Nhanh/Sâu) để khỏi báo sai.</p>
+          <h4>Xuất kết quả so sánh</h4>
+          <p>Menu <b>Xuất báo cáo ▾</b> ở màn hình này có: <b>CSV</b> (mở bằng Excel, tiếng Việt không lỗi font) và <b>HTML</b> (báo cáo đẹp, gửi được qua email).</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- =============== 4. GIÁM SÁT & ĐO ĐẠC =============== -->
+    <section class="group" id="giam-sat" data-title="Giám sát &amp; Đo đạc" data-icon="📡">
+      <h2><span class="ico">📡</span>Giám sát &amp; Đo đạc</h2>
+      <p class="lead">Theo dõi kết nối liên tục, đo WiFi, tốc độ Internet và quản lý WiFi đã lưu.</p>
+
+      <details class="topic">
+        <summary><span>Tổng quan<small>Màn hình sức khoẻ mạng trong một cái nhìn</small></span><span class="tag">Giám sát</span><span class="chev">›</span></summary>
+        <div class="body">
+          <p>Tab <b>🏠 TỔNG QUAN</b> gom các chỉ số chính:</p>
+          <ul>
+            <li><b>Trạng thái chung:</b> “Mạng đang ổn định” / “Cần chú ý” / “Có sự cố mạng” (ví dụ router không phản hồi, mất Internet, rớt gói, nghẽn khi tải).</li>
+            <li><b>Thiết bị trong LAN</b>, <b>Tín hiệu WiFi</b>, <b>Tốc độ gần nhất</b> (Speed Test), <b>Điểm bảo mật</b>.</li>
+            <li><b>Cảnh báo gần đây</b> kèm thời gian.</li>
+            <li>Các nút tắt: <b>Quét mạng LAN</b>, <b>Mở WiFi Meter</b>, <b>Xuất báo cáo</b>, <b>Cài đặt</b>.</li>
+          </ul>
+          <p>Có thể đặt ứng dụng <b>mở ở trang Tổng quan</b> khi khởi động trong Cài đặt → KHỞI ĐỘNG.</p>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Giám sát IP (Ping liên tục)<small>Báo khi mất kết nối và khi phục hồi</small></span><span class="tag">Giám sát</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ol class="steps">
+            <li>Mở tab <b>⚡ Giám sát IP</b>, nhập <b>IP mục tiêu</b> (router, server, camera…).</li>
+            <li>Bấm <b>▶ Bắt đầu giám sát</b>. Ứng dụng ping định kỳ và hiện <b>Ping (ms)</b>, <b>Rớt gói (%)</b>, <b>Downtime</b> cùng biểu đồ độ trễ.</li>
+            <li>Khi mất kết nối / phục hồi, ứng dụng phát cảnh báo (thông báo nổi, Telegram, Webhook, Slack nếu đã bật).</li>
+          </ol>
+          <p>Có thể tắt riêng loại cảnh báo này ở Cài đặt → THÔNG BÁO.</p>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>WiFi Meter<small>Đo tín hiệu, kênh, nhiễu, khảo sát vị trí (heatmap)</small></span><span class="tag">Đo đạc</span><span class="chev">›</span></summary>
+        <div class="body">
+          <p>Phân tích WiFi quanh bạn bằng card WiFi của máy. Gồm các thẻ:</p>
+          <ul>
+            <li><b>Biểu đồ tín hiệu</b> – cường độ (dBm / %) của mạng đang kết nối và các mạng xung quanh theo thời gian.</li>
+            <li><b>Kênh 2.4 GHz / 5 GHz / 6 GHz</b> – xem mạng nào chiếm kênh nào để tìm kênh ít bị chồng lấn.</li>
+            <li><b>Nhật ký kết nối</b> – các lần kết nối, ngắt, chuyển mạng.</li>
+            <li><b>Gợi ý kênh</b> – đề xuất kênh phù hợp cho router.</li>
+            <li><b>Khảo sát vị trí (Heatmap)</b> – nạp ảnh sơ đồ mặt bằng (hoặc dùng lưới trống), đứng tại vị trí thật rồi bấm lên sơ đồ, giữ yên đến khi đo xong để vẽ bản đồ nhiệt vùng phủ sóng.</li>
+          </ul>
+          <ul>
+            <li>Bấm <b>Làm mới</b> sau khi đổi mạng WiFi hoặc bật/tắt card WiFi.</li>
+            <li>Dữ liệu quét có thể ghi ra file CSV (thời gian, SSID, BSSID, RSSI, chất lượng, kênh, băng tần, chuẩn PHY, bảo mật, hãng).</li>
+          </ul>
+          <div class="callout warn"><b>Lưu ý:</b>Windows 10/11 cần bật <i>Cài đặt → Quyền riêng tư → Vị trí</i> thì mới quét được danh sách mạng WiFi. Máy dùng dây LAN không có dữ liệu WiFi.</div>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Speed Test (đo tốc độ Internet)<small>Tải xuống, tải lên, ping, jitter, bufferbloat</small></span><span class="tag">Đo đạc</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ol class="steps">
+            <li>Mở tab <b>Speed Test</b>. Ở ô <b>Máy chủ</b> chọn tự động (máy chủ speedtest.net gần nhất) hoặc chọn thủ công; nếu không lấy được danh sách, ứng dụng dùng <b>Cloudflare</b> dự phòng.</li>
+            <li>Bấm <b>BẮT ĐẦU ĐO</b> (nút <b>Dừng</b> để huỷ giữa chừng).</li>
+            <li>Đọc kết quả: <b>Ping</b>, <b>Jitter</b>, <b>Tải xuống</b> (Mbps và ≈ MB/s), <b>Tải lên</b>, nhà mạng / IP và loại kết nối (WiFi hay có dây).</li>
+          </ol>
+          <h4>Bufferbloat (độ trễ khi tải)</h4>
+          <p>Ứng dụng đo thêm độ trễ <i>trong lúc đang tải nặng</i>. Nếu tăng vọt, mạng sẽ “đơ” khi có người tải file, họp video… — cần bật QoS / SQM trên router.</p>
+          <h4>Tự động đo định kỳ</h4>
+          <p>Chọn <b>Mỗi 15 phút / 30 phút / 1 giờ / 3 giờ</b> để theo dõi chất lượng Internet theo thời gian. Kết quả được lưu, có biểu đồ lịch sử và <b>xuất ra file</b>.</p>
+          <div class="callout"><b>Mẹo:</b>Khi dùng WiFi, đo ở nhiều vị trí (gần / xa router) — từ 2 lần đo trở lên ứng dụng cho thấy mối liên hệ giữa tín hiệu và tốc độ.</div>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>WiFi đã lưu<small>Xem mật khẩu các mạng WiFi máy này từng kết nối</small></span><span class="tag">Đo đạc</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ul>
+            <li>Tab <b>🔑 WIFI ĐÃ LƯU</b> liệt kê các mạng đã lưu trong Windows: tên, <b>bảo mật</b>, <b>kiểu kết nối</b>, và mật khẩu (nếu đọc được).</li>
+            <li><b>Hiện mật khẩu</b> để xem; <b>nhấp đúp</b> một dòng để sao chép mật khẩu — clipboard <b>tự xoá sau 30 giây</b>.</li>
+            <li>Mạng mở hiển thị “không có mật khẩu”; mạng doanh nghiệp 802.1X dùng tài khoản nên không có mật khẩu chung.</li>
+            <li>Nếu hiện “(cần quyền Admin)”, bấm <b>Chạy lại với quyền Admin</b>.</li>
+            <li>Có thể <b>xuất file</b> (kèm hoặc không kèm mật khẩu).</li>
+          </ul>
+          <div class="callout bad"><b>Cảnh báo:</b>File xuất kèm mật khẩu chứa mật khẩu WiFi ở dạng văn bản thường. Lưu nơi an toàn, đừng gửi qua kênh không tin cậy.</div>
+        </div>
+      </details>
+    </section>
+
+    <!-- =============== 5. BÁO CÁO & CẢNH BÁO =============== -->
+    <section class="group" id="bao-cao" data-title="Báo cáo &amp; Cảnh báo" data-icon="📨">
+      <h2><span class="ico">📨</span>Báo cáo &amp; Cảnh báo</h2>
+      <p class="lead">Xuất tài liệu và nhận cảnh báo qua Telegram, Webhook, Slack.</p>
+
+      <details class="topic">
+        <summary><span>Xuất báo cáo<small>HTML, PDF, Excel, CSV</small></span><span class="tag">Báo cáo</span><span class="chev">›</span></summary>
+        <div class="body">
+          <table>
+            <tr><th>Báo cáo</th><th>Nơi bấm</th><th>Nội dung</th></tr>
+            <tr><td><b>Báo cáo khảo sát mạng (HTML / PDF)</b></td><td>Menu dọc → <b>Xuất báo cáo</b>, hoặc nút ở Tổng quan</td><td>Tổng hợp thiết bị, rủi ro bảo mật, WiFi, tốc độ — để giao cho khách hàng / quản lý.</td></tr>
+            <tr><td><b>Danh sách thiết bị</b></td><td>Tab SCAN IP: <b>📊 Excel</b>, <b>📄 CSV</b>, <b>🌐 HTML</b></td><td>Bảng thiết bị đã quét (Excel gồm nhiều trang tính).</td></tr>
+            <tr><td><b>So sánh các lần quét</b></td><td>Tab So sánh: <b>Xuất báo cáo ▾</b></td><td>CSV và HTML các thay đổi giữa hai lần quét.</td></tr>
+            <tr><td><b>Tài sản IT</b></td><td>Tab Tài sản: <b>📊 Xuất CSV</b></td><td>Hồ sơ người dùng / phòng ban / rack / mã tài sản.</td></tr>
+            <tr><td><b>Check Port WAN</b></td><td>Tab Check Port: <b>📄 Xuất CSV</b></td><td>Cổng mở của mục tiêu.</td></tr>
+            <tr><td><b>Sơ đồ mạng</b></td><td>Tab Sơ đồ: <b>🖼️ PNG</b></td><td>Hình sơ đồ.</td></tr>
+            <tr><td><b>Speed Test / WiFi</b></td><td>Trong từng tab</td><td>Lịch sử đo, dữ liệu WiFi dạng file.</td></tr>
+          </table>
+          <p>File CSV dùng mã hoá UTF-8 có BOM nên mở bằng Excel không bị lỗi tiếng Việt, và giá trị bắt đầu bằng ký tự công thức được xử lý an toàn (chống “CSV injection”). Ngôn ngữ báo cáo theo ngôn ngữ giao diện đang chọn.</p>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Cảnh báo qua Telegram<small>Nhận thông báo trên điện thoại</small></span><span class="tag">Cảnh báo</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ol class="steps">
+            <li>Trong Telegram, chat với <b>@BotFather</b>, lệnh <code>/newbot</code> để tạo bot và lấy <b>Bot Token</b>.</li>
+            <li>Chat với <b>@userinfobot</b> để lấy <b>Chat ID</b> của bạn (hoặc của nhóm — thêm bot vào nhóm trước).</li>
+            <li>Nhắn một tin bất kỳ cho bot của bạn để bot được phép gửi lại.</li>
+            <li>Vào <b>Cài đặt → TELEGRAM</b>: tick <b>Gửi cảnh báo qua Telegram</b>, dán Token và Chat ID, rồi bấm <b>Gửi báo cáo quản trị</b> để thử.</li>
+          </ol>
+          <div class="callout warn"><b>Bảo mật:</b>Token Telegram lưu dạng văn bản trong <code>settings.ini</code> của tài khoản Windows hiện tại. Không chia sẻ file này.</div>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Cảnh báo qua Webhook<small>Slack, Discord, Mattermost, Google Chat</small></span><span class="tag">Cảnh báo</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ol class="steps">
+            <li>Tạo <b>Incoming Webhook</b> trong ứng dụng chat của bạn và sao chép URL.</li>
+            <li>Vào <b>Cài đặt → WEBHOOK</b>, tick <b>Gửi cảnh báo tới Webhook URL</b> và dán URL.</li>
+            <li>Bấm <b>Gửi báo cáo quản trị</b> để thử.</li>
+          </ol>
+          <div class="callout bad"><b>Quan trọng:</b>Webhook URL cho phép bất kỳ ai có nó gửi tin vào kênh của bạn. Không đưa vào mã nguồn / GitHub công khai; nếu đã lộ, hãy thu hồi và tạo lại.</div>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Gửi file CSV lên Slack (Bot Token + Channel ID)<small>Báo cáo quản trị kèm tệp đính kèm</small></span><span class="tag">Cảnh báo</span><span class="chev">›</span></summary>
+        <div class="body">
+          <p>Ngoài tin nhắn, bạn có thể cho ứng dụng đính kèm các file CSV (danh sách thiết bị, cổng mở, rủi ro bảo mật) vào kênh Slack khi gửi báo cáo quản trị.</p>
+          <ol class="steps">
+            <li>Tạo Slack App, thêm quyền bot <code>files:write</code>, cài vào workspace và sao chép <b>Bot User OAuth Token</b> (bắt đầu bằng <code>xoxb-</code>).</li>
+            <li><b>Mời bot vào kênh</b> cần nhận file (<code>/invite @tên-bot</code>).</li>
+            <li>Lấy <b>Channel ID</b> (dạng <code>C0123456789</code> — không phải tên #kênh): trong Slack, chuột phải kênh → <i>View channel details</i> → cuối bảng.</li>
+            <li>Vào <b>Cài đặt → Slack – gửi file đính kèm</b>, nhập Bot Token và Channel ID rồi lưu. Token được <b>mã hoá bằng Windows DPAPI</b> (chỉ giải mã được trên đúng tài khoản Windows này) và không bao giờ ghi vào nhật ký.</li>
+            <li>Bấm <b>Gửi báo cáo quản trị</b>. Báo cáo gửi thủ công; các cảnh báo tức thời qua Webhook/Telegram vẫn chạy như bình thường.</li>
+          </ol>
+          <p>Nếu gửi lỗi, nhật ký ghi dòng bắt đầu bằng <code>[SLACK]</code> kèm mã lỗi của Slack (ví dụ bot chưa vào kênh, thiếu quyền, token sai).</p>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Các loại cảnh báo &amp; thông báo nổi<small>Khi nào ứng dụng báo cho bạn</small></span><span class="tag">Cảnh báo</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ul>
+            <li><b>Giám sát IP</b> mất kết nối / phục hồi.</li>
+            <li><b>Thiết bị lạ</b> xuất hiện (so với danh sách chuẩn).</li>
+            <li><b>Rủi ro bảo mật nghiêm trọng</b> trong LAN (ví dụ Telnet mở).</li>
+            <li>Sự cố mạng ở Tổng quan: router không phản hồi, mất Internet, rớt gói, nghẽn khi tải.</li>
+          </ul>
+          <p>Mỗi cảnh báo xuất hiện dưới dạng <b>thông báo nổi</b> (nếu bật), đánh dấu trên menu và được gửi qua các kênh bạn đã bật (Telegram / Webhook / Slack). Cảnh báo gần đây được liệt kê ở Tổng quan.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- =============== 6. CÀI ĐẶT & HỆ THỐNG =============== -->
+    <section class="group" id="cai-dat" data-title="Cài đặt &amp; Hệ thống" data-icon="⚙">
+      <h2><span class="ico">⚙</span>Cài đặt &amp; Hệ thống</h2>
+      <p class="lead">Tuỳ chỉnh, cập nhật dữ liệu hãng thiết bị và chẩn đoán.</p>
+
+      <details class="topic">
+        <summary><span>Cửa sổ Cài đặt – các mục<small>Mở từ menu dọc → Cài đặt</small></span><span class="tag">Hệ thống</span><span class="chev">›</span></summary>
+        <div class="body">
+          <table>
+            <tr><th>Mục</th><th>Dùng để</th></tr>
+            <tr><td><b>NGÔN NGỮ / LANGUAGE</b></td><td>Chọn Tiếng Việt hoặc English (đổi ngay).</td></tr>
+            <tr><td><b>THÔNG BÁO</b></td><td>Bật/tắt thông báo nổi; bật/tắt cảnh báo Giám sát IP.</td></tr>
+            <tr><td><b>TELEGRAM</b></td><td>Bot Token, Chat ID, bật gửi.</td></tr>
+            <tr><td><b>WEBHOOK</b></td><td>URL webhook, bật gửi.</td></tr>
+            <tr><td><b>Slack – gửi file đính kèm</b></td><td>Bot Token, Channel ID (lưu mã hoá).</td></tr>
+            <tr><td><b>KHỞI ĐỘNG</b></td><td>Mở ở trang Tổng quan; chế độ màn hình độ phân giải cao (thử nghiệm, cần khởi động lại).</td></tr>
+            <tr><td><b>DỮ LIỆU HÃNG SẢN XUẤT (OUI) &amp; CHẨN ĐOÁN</b></td><td>Cập nhật danh sách hãng; gửi log lỗi.</td></tr>
+            <tr><td><b>CẬP NHẬT PHẦN MỀM</b></td><td>Kiểm tra bản mới; tự kiểm tra khi mở.</td></tr>
+          </table>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Cập nhật danh sách hãng (OUI) &amp; thêm hãng riêng<small>Nút “Cập nhật OUI” và file oui.csv</small></span><span class="tag">Hệ thống</span><span class="chev">›</span></summary>
+        <div class="body">
+          <p>Ứng dụng tra <b>hãng sản xuất</b> từ 3 byte đầu của MAC. Nút <b>Cập nhật OUI</b> trong Cài đặt tải đồng thời hai nguồn:</p>
+          <ul>
+            <li><b>IEEE</b> – danh sách chính thức (MA-L, MA-M, MA-S).</li>
+            <li><b>GitHub</b> – file <code>oui.csv</code> bổ sung của dự án. Nguồn này <b>ưu tiên cao nhất</b> nên có thể dùng để sửa/thêm hãng.</li>
+          </ul>
+          <p>Một nguồn lỗi không ảnh hưởng nguồn kia; nếu file GitHub không đổi, ứng dụng báo “đã là bản mới nhất”. Sau khi cập nhật hãy <b>quét lại</b> để nhận diện loại thiết bị mới. Số mục hiển thị đã loại bỏ mã trùng.</p>
+          <h4>Thêm hãng của riêng bạn</h4>
+          <p>Đặt file <code>oui.csv</code> cạnh file exe, theo đúng định dạng IEEE:</p>
+<pre style="background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto"><code>Registry,Assignment,Organization Name,Organization Address
+MA-L,286FB9,"Hachihi Co., Ltd.","Hanoi"</code></pre>
+          <ul>
+            <li>Cột <b>Assignment</b>: mã MAC viết hoa, không dấu <code>:</code>; <b>6 ký tự</b> = MA-L, <b>7</b> = MA-M, <b>9</b> = MA-S.</li>
+            <li>Dòng đầu là tiêu đề (bắt buộc có chữ <i>Assignment</i>); các dòng sau bắt đầu bằng <code>MA-L</code>/<code>MA-M</code>/<code>MA-S</code>.</li>
+            <li>Tên hãng dài được rút gọn cho dễ đọc (ví dụ “Cisco Systems, Inc” → “Cisco”).</li>
+          </ul>
+          <h4>Thứ tự ưu tiên (từ cao xuống thấp)</h4>
+          <ol>
+            <li>File tải từ GitHub (<code>oui_custom.csv</code> trong AppData)</li>
+            <li><code>oui.csv</code> đặt cạnh file exe, và file IEEE đã tải</li>
+            <li>Bảng IEEE nhúng sẵn trong ứng dụng</li>
+            <li>Bảng tay của Hachihi (chỉ dùng khi IEEE không có hoặc ghi “Private”)</li>
+          </ol>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Nhật ký &amp; gửi log lỗi<small>Chẩn đoán khi ứng dụng gặp sự cố</small></span><span class="tag">Hệ thống</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ul>
+            <li>Nhật ký lưu tại <code>%AppData%\HachihiNetworkScanner\logs</code>.</li>
+            <li>Khi ứng dụng gặp lỗi bất ngờ, một cửa sổ báo lỗi sẽ xuất hiện cho phép lưu thông tin.</li>
+            <li>Nút <b>Gửi log lỗi…</b> trong Cài đặt giúp gửi nhật ký cho người hỗ trợ.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Màn hình độ phân giải cao (4K / DPI cao)<small>Chữ nhoè hoặc giao diện quá nhỏ</small></span><span class="tag">Hệ thống</span><span class="chev">›</span></summary>
+        <div class="body">
+          <p>Trong <b>Cài đặt → KHỞI ĐỘNG</b>, tick <b>“Màn hình độ phân giải cao: hiển thị sắc nét”</b> rồi khởi động lại ứng dụng. Đây là tuỳ chọn thử nghiệm; nếu bố cục bị lệch, hãy bỏ tick.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- =============== 7. XỬ LÝ SỰ CỐ =============== -->
+    <section class="group" id="su-co" data-title="Xử lý sự cố &amp; hỏi đáp" data-icon="🧰">
+      <h2><span class="ico">🧰</span>Xử lý sự cố &amp; hỏi đáp</h2>
+      <p class="lead">Các tình huống thường gặp và cách xử lý.</p>
+
+      <details class="topic">
+        <summary><span>Quét không thấy thiết bị nào / thấy thiếu<small></small></span><span class="tag">FAQ</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ul>
+            <li>Kiểm tra <b>Dải IP</b> đúng với mạng đang dùng (đặc biệt khi máy có nhiều card mạng / VPN / máy ảo).</li>
+            <li>Dùng chế độ <b>Sâu</b> và tick <b>Bao gồm thiết bị chỉ có trong ARP cache</b>.</li>
+            <li>Một số thiết bị (điện thoại, laptop) <b>không trả lời ping</b> khi ở chế độ tiết kiệm pin hoặc bật tường lửa — thử quét lại sau vài phút.</li>
+            <li>Tường lửa/antivirus có thể chặn quét: cho phép ứng dụng trong mạng Private.</li>
+            <li>Khác VLAN/subnet với thiết bị cần quét thì chỉ thấy được nếu router cho phép định tuyến.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Hãng thiết bị hiện “Không rõ”<small></small></span><span class="tag">FAQ</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ul>
+            <li>Bấm <b>Cập nhật OUI</b> trong Cài đặt rồi quét lại.</li>
+            <li>Thiết bị dùng <b>MAC ngẫu nhiên / riêng tư</b> (điện thoại hiện đại, mỗi WiFi một MAC) sẽ không có hãng thật.</li>
+            <li>Muốn đặt tên hãng riêng cho một dải MAC: xem mục <i>Thêm hãng của riêng bạn</i>.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>WiFi Meter không có dữ liệu<small></small></span><span class="tag">FAQ</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ul>
+            <li>Bật WiFi và bật <b>Cài đặt Windows → Quyền riêng tư → Vị trí</b>.</li>
+            <li>Máy bàn không có card WiFi thì sẽ báo “Không có card WiFi”.</li>
+            <li>Đổi mạng WiFi xong bấm <b>Làm mới</b>.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Telegram / Webhook / Slack không nhận được tin<small></small></span><span class="tag">FAQ</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ul>
+            <li>Đã <b>tick bật</b> kênh tương ứng và bấm lưu chưa?</li>
+            <li>Telegram: đã nhắn tin cho bot ít nhất một lần? Chat ID đúng (nhóm thường bắt đầu bằng dấu <code>-</code>)?</li>
+            <li>Slack: Bot Token bắt đầu bằng <code>xoxb-</code>; Channel ID dạng <code>C0123456789</code>; bot đã được mời vào kênh và có quyền <code>files:write</code>.</li>
+            <li>Máy cần ra Internet; mạng công ty có thể chặn <code>api.telegram.org</code> / <code>slack.com</code>.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Nút cập nhật báo lỗi<small></small></span><span class="tag">FAQ</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ul>
+            <li><b>“Không tìm thấy release”</b>: kho GitHub chưa có bản phát hành công khai.</li>
+            <li><b>“Sai mã SHA256”</b>: file tải về lỗi hoặc không khớp bản phát hành — thử lại; nếu vẫn lỗi hãy báo cho tác giả.</li>
+            <li><b>“GitHub giới hạn truy vấn”</b>: chờ vài phút rồi thử lại.</li>
+            <li>Không ghi đè được: đóng ứng dụng khác đang dùng file, chạy lại với quyền Quản trị.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="topic">
+        <summary><span>Bảo mật &amp; quyền riêng tư<small>Ứng dụng lưu / gửi gì?</small></span><span class="tag">FAQ</span><span class="chev">›</span></summary>
+        <div class="body">
+          <ul>
+            <li>Dữ liệu quét chỉ lưu <b>trên máy bạn</b> (<code>%AppData%</code>); ứng dụng không tự gửi dữ liệu quét đi đâu nếu bạn chưa bật Telegram / Webhook / Slack.</li>
+            <li>Kết nối Internet chỉ dùng cho: tra WAN IP, Speed Test, cập nhật OUI, kiểm tra bản mới, và các kênh cảnh báo bạn đã bật.</li>
+            <li>Slack token mã hoá DPAPI; Telegram token &amp; Webhook URL lưu văn bản trong <code>settings.ini</code> (quyền của tài khoản Windows) — hãy bảo vệ thư mục này.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <div class="empty" id="empty"><b>Không tìm thấy nội dung phù hợp</b>Thử từ khoá khác, ví dụ “camera”, “slack”, “oui”, “wifi”, “báo cáo”.</div>
+
+    <!-- =============== TÁC GIẢ & PHẢN HỒI =============== -->
+    <section class="author" id="tac-gia" data-keep="1">
+      <div class="avatar" aria-hidden="true">HH</div>
+      <div>
+        <h3>Hải Hoàng</h3>
+        <p>Tác giả &amp; phát triển Hachihi Network Scanner · HACHIHI Ecosystem</p>
+        <p>📞 Liên hệ / hỗ trợ: <a href="tel:0918001944"><b>09-1800-1944</b></a></p>
+        <p>Bạn gặp lỗi, muốn thêm tính năng hay có góp ý? Hãy gửi phản hồi — mọi ý kiến đều được đọc.</p>
+      </div>
+      <button class="btn primary" id="fb-author">💬 Gửi phản hồi</button>
+    </section>
+    <footer>© Hachihi Network Scanner · Tài liệu hướng dẫn sử dụng · Tác giả: Hải Hoàng</footer>
+  </main>
+</div>
+
+<button class="btn primary fab" id="fb-fab" title="Gửi phản hồi cho tác giả">💬 Phản hồi</button>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ============================================================
+   CẤU HÌNH — chỉ cần sửa dòng dưới đây
+   Dán link Google Form phản hồi của bạn (dạng https://forms.gle/xxxxxxxx
+   hoặc https://docs.google.com/forms/d/e/.../viewform).
+   ============================================================ */
+var FEEDBACK_URL = "";   // <-- DÁN LINK GOOGLE FORM VÀO ĐÂY
+var AUTHOR_PHONE = "09-1800-1944";
+
+(function(){
+  "use strict";
+  var $ = function(s,r){return (r||document).querySelector(s)};
+  var $$ = function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+  var groups = $$(".group");
+  var topics = $$("details.topic");
+  var q = $("#q"), clr = $("#clr"), status = $("#status"), empty = $("#empty");
+
+  /* ---------- phản hồi ---------- */
+  function toast(msg){var t=$("#toast");t.textContent=msg;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display="none"},6000)}
+  function feedback(){
+    if(FEEDBACK_URL && /^https:\/\//.test(FEEDBACK_URL)){ window.open(FEEDBACK_URL,"_blank","noopener"); }
+    else { toast("Chưa gắn link Google Form. Tạm thời hãy liên hệ Hải Hoàng: "+AUTHOR_PHONE+" (mở file này, sửa biến FEEDBACK_URL).") }
+  }
+  ["fb-top","fb-fab","fb-author"].forEach(function(id){$("#"+id).addEventListener("click",feedback)});
+
+  /* ---------- giao diện sáng / tối ---------- */
+  var root=document.documentElement;
+  try{var th=localStorage.getItem("hh-theme"); if(th) root.setAttribute("data-theme",th)}catch(e){}
+  $("#theme").addEventListener("click",function(){
+    var dark = root.getAttribute("data-theme")==="dark" || (!root.getAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches);
+    var n = dark ? "light":"dark"; root.setAttribute("data-theme",n);
+    try{localStorage.setItem("hh-theme",n)}catch(e){}
+  });
+
+  /* ---------- chuẩn hoá tiếng Việt: 1 ký tự -> 1 ký tự (giữ nguyên độ dài để tô sáng đúng chỗ) ---------- */
+  function fold(s){
+    var out="";
+    for(var i=0;i<s.length;i++){
+      var c=s[i];
+      if(c==="đ") out+="d"; else if(c==="Đ") out+="d";
+      else { var d=c.normalize("NFD"); out+=d.charAt(0).toLowerCase(); }
+    }
+    return out;
+  }
+
+  /* ---------- lưu nội dung gốc để tìm kiếm / tô sáng ---------- */
+  topics.forEach(function(t){
+    t._text = fold(t.textContent);
+    t._open0 = t.hasAttribute("open");
+  });
+
+  /* ---------- mục lục ---------- */
+  var toc=$("#toc"), tocLinks={};
+  var h=document.createElement("h3"); h.textContent="Mục lục"; toc.appendChild(h);
+  groups.forEach(function(g){
+    var a=document.createElement("a"); a.href="#"+g.id;
+    a.innerHTML='<span>'+g.getAttribute("data-icon")+' '+g.getAttribute("data-title")+'</span><span class="n"></span>';
+    toc.appendChild(a); tocLinks[g.id]=a;
+  });
+  var a2=document.createElement("a"); a2.href="#tac-gia"; a2.innerHTML="<span>👤 Tác giả &amp; phản hồi</span><span></span>"; toc.appendChild(a2);
+
+  function updateCounts(){
+    groups.forEach(function(g){
+      var all=$$("details.topic",g), vis=all.filter(function(t){return !t.hidden}).length;
+      var a=tocLinks[g.id]; $(".n",a).textContent = vis;
+      a.classList.toggle("dim", vis===0);
+      g.hidden = vis===0;
+    });
+  }
+
+  /* ---------- tìm kiếm ---------- */
+  function clearMarks(root){
+    $$("mark[data-hl]",root).forEach(function(m){
+      var p=m.parentNode; p.replaceChild(document.createTextNode(m.textContent),m); p.normalize();
+    });
+  }
+  function highlight(root, term){
+    var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:function(n){
+      if(!n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+      var p=n.parentNode.nodeName; if(p==="SCRIPT"||p==="STYLE"||p==="MARK") return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;}});
+    var nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function(n){
+      var f=fold(n.nodeValue), idx=f.indexOf(term); if(idx<0) return;
+      var frag=document.createDocumentFragment(), last=0;
+      while(idx>=0){
+        frag.appendChild(document.createTextNode(n.nodeValue.slice(last,idx)));
+        var m=document.createElement("mark"); m.setAttribute("data-hl","1");
+        m.textContent=n.nodeValue.slice(idx,idx+term.length); frag.appendChild(m);
+        last=idx+term.length; idx=f.indexOf(term,last);
+      }
+      frag.appendChild(document.createTextNode(n.nodeValue.slice(last)));
+      n.parentNode.replaceChild(frag,n);
+    });
+  }
+  var timer;
+  function run(){
+    var raw=q.value.trim(), term=fold(raw).replace(/\s+/g," ");
+    clr.style.display = raw ? "inline" : "none";
+    clearMarks($("#main"));
+    if(!term){
+      topics.forEach(function(t){t.hidden=false; if(t._open0) t.setAttribute("open",""); else t.removeAttribute("open")});
+      status.textContent=""; empty.style.display="none"; updateCounts(); return;
+    }
+    var words=term.split(" ").filter(Boolean), hits=0;
+    topics.forEach(function(t){
+      var ok = words.every(function(w){return t._text.indexOf(w)>=0});
+      t.hidden=!ok;
+      if(ok){ hits++; t.setAttribute("open",""); words.forEach(function(w){highlight(t,w)}); }
+    });
+    updateCounts();
+    status.textContent = hits ? ("Tìm thấy "+hits+" mục cho “"+raw+"”") : "";
+    empty.style.display = hits? "none":"block";
+  }
+  q.addEventListener("input",function(){clearTimeout(timer);timer=setTimeout(run,120)});
+  clr.addEventListener("click",function(){q.value="";run();q.focus()});
+  document.addEventListener("keydown",function(e){
+    var tag=(document.activeElement||{}).tagName;
+    if(e.key==="/" && tag!=="INPUT" && tag!=="TEXTAREA"){e.preventDefault();q.focus();q.select()}
+    else if(e.key==="Escape" && document.activeElement===q){q.value="";run();q.blur()}
+  });
+
+  /* ---------- mở / thu gọn ---------- */
+  $("#expand").addEventListener("click",function(){topics.forEach(function(t){if(!t.hidden)t.setAttribute("open","")})});
+  $("#collapse").addEventListener("click",function(){topics.forEach(function(t){t.removeAttribute("open")})});
+  window.openGroup=function(id){
+    var g=document.getElementById(id); if(!g) return;
+    var f=$("details.topic",g); if(f) f.setAttribute("open","");
+    g.scrollIntoView({behavior:"smooth",block:"start"});
+  };
+  /* mở chủ đề khi bấm liên kết #id bên trong; theo dõi mục đang xem */
+  if("IntersectionObserver" in window){
+    var io=new IntersectionObserver(function(es){
+      es.forEach(function(e){ if(e.isIntersecting){ $$("#toc a").forEach(function(a){a.classList.remove("active")}); var a=tocLinks[e.target.id]; if(a) a.classList.add("active"); } });
+    },{rootMargin:"-30% 0px -60% 0px"});
+    groups.forEach(function(g){io.observe(g)});
+  }
+  updateCounts();
+})();
+</script>
+</body>
+</html>
