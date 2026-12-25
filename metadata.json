@@ -1,0 +1,6 @@
+{
+  "name": "Hachihi Scanner",
+  "description": "Enterprise LAN/WAN network scanner, topology viewer, security risk analyzer, IP monitor, WiFi meter, and speed test toolkit.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

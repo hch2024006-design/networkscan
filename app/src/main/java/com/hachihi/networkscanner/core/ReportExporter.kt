@@ -1,0 +1,282 @@
+package com.hachihi.networkscanner.core
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import androidx.core.content.FileProvider
+import com.hachihi.networkscanner.model.AssetInfo
+import com.hachihi.networkscanner.model.DeviceInfo
+import com.hachihi.networkscanner.model.SnapshotComparison
+import com.hachihi.networkscanner.model.SpeedResult
+import com.hachihi.networkscanner.model.WanPortResult
+import com.hachihi.networkscanner.model.nowTimestamp
+import java.io.File
+import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+object ReportExporter {
+
+    private fun esc(s: String): String = s
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+
+    /** Neutralize spreadsheet formula injection (=, +, -, @, tab, CR) and quote for RFC 4180 CSV. */
+    private fun csvCell(raw: String): String {
+        val trimmed = raw.replace("\r", " ").replace("\n", " ")
+        val safe = if (trimmed.isNotEmpty() && trimmed[0] in charArrayOf('=', '+', '-', '@', '\t')) {
+            "'$trimmed"
+        } else trimmed
+        return "\"" + safe.replace("\"", "\"\"") + "\""
+    }
+
+    fun buildHtmlReport(
+        devices: List<DeviceInfo>,
+        assets: Map<String, AssetInfo>,
+        latestSpeed: SpeedResult?,
+        ssid: String,
+        rssi: Int,
+        isEnglish: Boolean
+    ): String {
+        val risks = RiskAnalyzer.analyze(devices, isEnglish)
+        val score = RiskAnalyzer.score(risks)
+        val title = if (isEnglish) "Network Survey Report" else "Báo cáo khảo sát mạng"
+        val rows = devices.joinToString("\n") { d ->
+            val asset = assets[d.deviceKey]
+            val owner = asset?.owner?.ifBlank { "-" } ?: "-"
+            """<tr>
+                <td>${esc(d.ipAddress)}</td>
+                <td>${esc(d.macAddress)}</td>
+                <td>${esc(DeviceClassifier.displayBrand(d.brand, d.macAddress))}</td>
+                <td>${esc(d.deviceType)}</td>
+                <td>${esc(d.hostname)}</td>
+                <td>${esc(d.openPorts)}</td>
+                <td>${esc(owner)}</td>
+            </tr>"""
+        }
+        val riskRows = risks.joinToString("\n") { r ->
+            """<tr>
+                <td><b>${esc(r.severity)}</b></td>
+                <td>${esc(r.host)}</td>
+                <td>${esc(r.port)}</td>
+                <td>${esc(r.title)}</td>
+                <td>${esc(r.recommendation)}</td>
+            </tr>"""
+        }
+
+        return """<!DOCTYPE html>
+<html lang="${if (isEnglish) "en" else "vi"}">
+<head>
+<meta charset="utf-8"/>
+<title>${esc(title)} — Hachihi Network Scanner</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:#0F172A; color:#E2E8F0; margin:24px; }
+  h1, h2 { color:#38BDF8; }
+  .kpi { display:flex; gap:12px; flex-wrap:wrap; margin:16px 0; }
+  .card { background:#1E293B; border:1px solid #334155; border-radius:10px; padding:12px 18px; min-width:140px; }
+  .val { font-size:24px; font-weight:700; color:#F8FAFC; }
+  table { width:100%; border-collapse:collapse; margin-top:12px; background:#1E293B; font-size:13px; }
+  th, td { border:1px solid #334155; padding:8px; text-align:left; }
+  th { background:#0B1120; color:#94A3B8; }
+</style>
+</head>
+<body>
+  <h1>HACHIHI NETWORK SCANNER ${AppInfo.SHORT_LABEL} — ${esc(title)}</h1>
+  <p>${nowTimestamp()}</p>
+  <div class="kpi">
+    <div class="card"><div>${if (isEnglish) "Devices" else "Thiết bị"}</div><div class="val">${devices.size}</div></div>
+    <div class="card"><div>${if (isEnglish) "Security Score" else "Điểm bảo mật"}</div><div class="val">$score/100</div></div>
+    <div class="card"><div>${if (isEnglish) "Risks" else "Rủi ro"}</div><div class="val">${risks.size}</div></div>
+    <div class="card"><div>WiFi</div><div class="val">${esc(ssid.ifBlank { "-" })} (${if (rssi < 0) "$rssi dBm" else "-"})</div></div>
+    <div class="card"><div>${if (isEnglish) "Speed" else "Tốc độ"}</div><div class="val">${if (latestSpeed != null) "%.1f / %.1f Mbps".format(latestSpeed.downMbps, latestSpeed.upMbps) else "-"}</div></div>
+  </div>
+  <h2>${if (isEnglish) "Discovered Devices" else "Danh sách thiết bị"}</h2>
+  <table><thead><tr><th>IP</th><th>MAC</th><th>Vendor</th><th>Type</th><th>Hostname</th><th>Open Ports</th><th>Owner</th></tr></thead><tbody>$rows</tbody></table>
+  <h2>${if (isEnglish) "Security Risks" else "Cảnh báo bảo mật"}</h2>
+  <table><thead><tr><th>Severity</th><th>Host</th><th>Port</th><th>Issue</th><th>Recommendation</th></tr></thead><tbody>${riskRows.ifBlank { "<tr><td colspan='5'>No risks detected</td></tr>" }}</tbody></table>
+  <p style="margin-top:24px;color:#94A3B8;">Generated by Hachihi Network Scanner ${AppInfo.FULL_LABEL} · hachihi.vn</p>
+</body></html>"""
+    }
+
+    /** Builds UTF-8 BOM CSV with formula injection protection. */
+    fun buildCsv(devices: List<DeviceInfo>, assets: Map<String, AssetInfo>): String {
+        val sb = StringBuilder("\uFEFF")
+        sb.appendLine("IP,MAC,Brand,Type,OS,Hostname,PingMs,Status,OpenPorts,Owner,Department,Location,AssetCode,Notes")
+        for (d in devices) {
+            val a = assets[d.deviceKey]
+            sb.appendLine(
+                listOf(
+                    d.ipAddress, d.macAddress, d.brand, d.deviceType, d.operatingSystem,
+                    d.hostname, d.pingMs, d.status, d.openPorts,
+                    a?.owner ?: "", a?.department ?: "", a?.location ?: "", a?.assetCode ?: "", a?.notes ?: d.note
+                ).joinToString(",") { csvCell(it) }
+            )
+        }
+        return sb.toString()
+    }
+
+    fun buildWanCsv(target: String, results: List<WanPortResult>): String {
+        val sb = StringBuilder("\uFEFF")
+        sb.appendLine("Target,Port,State,Service,LatencyMs,Banner,Reason")
+        for (r in results) {
+            sb.appendLine(
+                listOf(target, r.port.toString(), r.state, r.serviceName, String.format(Locale.US, "%.1f", r.latencyMs), r.banner, r.statusReason)
+                    .joinToString(",") { csvCell(it) }
+            )
+        }
+        return sb.toString()
+    }
+
+    fun buildCompareCsv(cmp: SnapshotComparison): String {
+        val sb = StringBuilder("\uFEFF")
+        sb.appendLine("Kind,IP,MAC,Brand,Hostname,MatchBasis,Summary,Changes")
+        for (it in cmp.items) {
+            val d = it.any
+            val changes = it.changes.joinToString(" | ") { c -> "${c.label}: ${c.oldValue} -> ${c.newValue}" }
+            sb.appendLine(
+                listOf(it.kind.name, d.ipAddress, d.macAddress, d.brand, d.hostname, it.matchBasis, it.summary, changes)
+                    .joinToString(",") { csvCell(it) }
+            )
+        }
+        return sb.toString()
+    }
+
+    fun buildCompareHtml(cmp: SnapshotComparison, isEnglish: Boolean): String {
+        val rows = cmp.items.joinToString("\n") { it ->
+            val d = it.any
+            val ch = it.changes.joinToString("<br/>") { c -> "${esc(c.label)}: ${esc(c.oldValue)} &rarr; ${esc(c.newValue)}" }
+            "<tr><td><b>${esc(it.kind.name)}</b></td><td>${esc(d.ipAddress)}</td><td>${esc(d.macAddress)}</td><td>${esc(d.brand)}</td><td>${esc(it.summary)}</td><td>$ch</td></tr>"
+        }
+        return """<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Scan Comparison</title>
+<style>body{font-family:sans-serif;background:#0F172A;color:#E2E8F0;margin:20px;}table{width:100%;border-collapse:collapse;background:#1E293B;font-size:12px;}th,td{border:1px solid #334155;padding:6px;text-align:left;}th{background:#0B1120;color:#38BDF8;}</style></head>
+<body><h1>Hachihi Network Scanner — ${if (isEnglish) "Scan Comparison" else "So sánh lần quét"}</h1>
+<p>${esc(cmp.oldSnap.timestamp)} (${cmp.oldTotal}) &rarr; ${esc(cmp.newSnap.timestamp)} (${cmp.newTotal})</p>
+<p><b>${esc(cmp.conclusion)}</b></p>
+<table><thead><tr><th>Kind</th><th>IP</th><th>MAC</th><th>Brand</th><th>Summary</th><th>Changes</th></tr></thead><tbody>$rows</tbody></table></body></html>"""
+    }
+
+    fun exportPdfReport(
+        context: Context,
+        devices: List<DeviceInfo>,
+        assets: Map<String, AssetInfo>,
+        isEnglish: Boolean
+    ): File {
+        val risks = RiskAnalyzer.analyze(devices, isEnglish)
+        val score = RiskAnalyzer.score(risks)
+        val doc = PdfDocument()
+        val pageWidth = 595 // A4 pt
+        val pageHeight = 842
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(15, 23, 42)
+            textSize = 16f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(51, 65, 85)
+            textSize = 9.5f
+        }
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(37, 99, 235)
+            textSize = 11f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val linePaint = Paint().apply {
+            color = Color.rgb(203, 213, 225)
+            strokeWidth = 0.8f
+        }
+
+        var pageNo = 1
+        var page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNo).create())
+        var c: Canvas = page.canvas
+        var y = 44f
+
+        fun newPage() {
+            doc.finishPage(page)
+            pageNo++
+            page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNo).create())
+            c = page.canvas
+            y = 44f
+        }
+
+        c.drawText("HACHIHI NETWORK SCANNER ${AppInfo.SHORT_LABEL}", 36f, y, titlePaint)
+        y += 18f
+        c.drawText("${nowTimestamp()}  |  Devices: ${devices.size}  |  Security: $score/100  |  Risks: ${risks.size}", 36f, y, bodyPaint)
+        y += 14f
+        c.drawLine(36f, y, pageWidth - 36f, y, linePaint)
+        y += 20f
+
+        c.drawText(if (isEnglish) "Discovered Devices" else "Danh sách thiết bị", 36f, y, headerPaint)
+        y += 16f
+        for (d in devices) {
+            if (y > pageHeight - 48) newPage()
+            val owner = assets[d.deviceKey]?.owner?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
+            val line = "${d.ipAddress}  |  ${d.macAddress}  |  ${DeviceClassifier.displayBrand(d.brand, d.macAddress)}  |  ${d.deviceType}$owner"
+            c.drawText(line.take(96), 36f, y, bodyPaint)
+            y += 13f
+            if (d.openPorts.isNotBlank() && d.openPorts != "Không có cổng mở") {
+                c.drawText("   Ports: ${d.openPorts}".take(96), 36f, y, bodyPaint)
+                y += 12f
+            }
+        }
+
+        y += 14f
+        if (y > pageHeight - 60) newPage()
+        c.drawText(if (isEnglish) "Security Risks" else "Cảnh báo bảo mật", 36f, y, headerPaint)
+        y += 16f
+        if (risks.isEmpty()) {
+            c.drawText(if (isEnglish) "No critical or warning port risks detected." else "Không phát hiện rủi ro cổng mở.", 36f, y, bodyPaint)
+        } else {
+            for (r in risks) {
+                if (y > pageHeight - 48) newPage()
+                c.drawText("[${r.severity}] ${r.host} :${r.port} — ${r.title}".take(98), 36f, y, bodyPaint)
+                y += 13f
+                c.drawText("   → ${r.recommendation}".take(98), 36f, y, bodyPaint)
+                y += 13f
+            }
+        }
+        doc.finishPage(page)
+
+        val dir = File(context.cacheDir, "reports").apply { mkdirs() }
+        val file = File(dir, "Hachihi_Report_${timestampSuffix()}.pdf")
+        FileOutputStream(file).use { doc.writeTo(it) }
+        doc.close()
+        return file
+    }
+
+    fun saveAndShareBitmapPng(context: Context, bitmap: Bitmap, prefix: String, chooserTitle: String) {
+        val dir = File(context.cacheDir, "reports").apply { mkdirs() }
+        val file = File(dir, "${prefix}_${timestampSuffix()}.png")
+        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        shareExistingFile(context, file, "image/png", chooserTitle)
+    }
+
+    fun shareFile(context: Context, fileName: String, content: String, mimeType: String, chooserTitle: String) {
+        val dir = File(context.cacheDir, "reports").apply { mkdirs() }
+        val file = File(dir, fileName)
+        file.writeText(content, Charsets.UTF_8)
+        shareExistingFile(context, file, mimeType, chooserTitle)
+    }
+
+    fun shareExistingFile(context: Context, file: File, mimeType: String, chooserTitle: String) {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(intent, chooserTitle).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(chooser)
+    }
+
+    fun timestampSuffix(): String = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+}
